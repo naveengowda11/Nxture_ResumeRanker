@@ -1,96 +1,117 @@
-🧠 Resume Ranker
+# ResumeRanker_4117
 
-A Flask-based web application that ranks resumes based on their keyword match with a given job description.
-It automatically extracts text from uploaded resumes (.pdf, .docx, .txt) and compares them with the provided job description to calculate a match score and highlight common keywords.
+ResumeRanker_4117 is a Flask-based web application that helps rank resumes against a job description. It extracts text from uploaded resumes in PDF, DOCX, and TXT formats, compares them with the provided job description, and generates a relevance score along with the most common matching keywords.
 
+## Features
 
----
+* Upload multiple resumes at once
+* Supports `.pdf`, `.docx`, and `.txt` files
+* Automatically extracts text from resumes
+* Compares resume content with a job description
+* Calculates a match score for each resume
+* Displays the top matching keywords
+* Ranks resumes from most relevant to least relevant
+* Simple web interface built with Flask, HTML, and CSS
 
-🚀 Features
+## How It Works
 
-📁 Upload multiple resumes at once (PDF, DOCX, TXT)
+1. Upload one or more resumes.
+2. Paste the job description.
+3. The app extracts text from each resume.
+4. It compares the resume text with the job description.
+5. A match score is calculated.
+6. Resumes are displayed in ranked order.
 
-🔍 Extract text automatically from resumes
+## Tech Stack
 
-⚖️ Compare each resume against a job description
+* **Backend:** Python, Flask
+* **PDF Parsing:** PyPDF2
+* **DOCX Parsing:** docx2txt
+* **Frontend:** HTML, CSS
+* **Other Python Modules:** os, re, collections
 
-📊 Rank resumes by their match percentage
+## Project Structure
 
-💬 Display top 10 common keywords between each resume and job description
+```bash
+ResumeRanker_4117/
+├── templates/
+│   └── index.html
+├── file_parsing.py
+├── scoring.py
+├── skill_extraction.py
+├── main.py
+├── requirements.txt
+└── README.md
+```
 
-🌐 Simple and responsive web interface built using Flask + HTML/CSS
+## Installation
 
+### 1. Clone the repository
 
+```bash
+git clone https://github.com/naveengowda11/ResumeRanker_4117.git
+cd ResumeRanker_4117
+```
 
----
+### 2. Create a virtual environment
 
-⚙️ Tech Stack
+```bash
+python -m venv venv
+```
 
-Backend: Python, Flask
+### 3. Activate the virtual environment
 
-Libraries Used:
+**Windows**
 
-PyPDF2 – for extracting text from PDFs
+```bash
+venv\Scripts\activate
+```
 
-docx2txt – for reading DOCX files
+**macOS/Linux**
 
-os and flask – for handling uploads and requests
+```bash
+source venv/bin/activate
+```
 
-Frontend: HTML, CSS (through templates)
+### 4. Install dependencies
 
+```bash
+pip install -r requirements.txt
+```
 
+### 5. Run the application
 
----
+```bash
+python main.py
+```
 
-🧩 How It Works
+Then open the browser and go to:
 
-1. The user uploads one or more resumes and enters a job description.
+```bash
+http://127.0.0.1:5000
+```
 
+## Example Output
 
-2. The app extracts text content from each resume file.
+| Rank | Resume Name   | Match % | Top Keywords                  |
+| ---- | ------------- | ------- | ----------------------------- |
+| 1    | resume_1.pdf  | 78%     | python, flask, api, sql, ml   |
+| 2    | resume_2.docx | 62%     | data, pandas, excel, analysis |
 
+## Future Improvements
 
-3. It compares words from the job description and each resume.
+* Add TF-IDF based scoring
+* Add semantic similarity using BERT/SBERT
+* Improve resume parsing accuracy
+* Add download/export option for ranked results
+* Add recruiter login and dashboard
+* Improve UI for better user experience
 
+## License
 
-4. A score and match percentage are calculated based on common words.
+This project is licensed under the GPL-3.0 License.
 
+## Author
 
-5. Resumes are ranked and displayed in descending order of relevance.
-
-
-
-
----
-
-📈 Output Example
-
-Rank	Resume Name	Match %	Top Keywords
-
-1	resume_1.pdf	78%	python, flask, api, sql, ml
-2	resume_2.docx	62%	data, pandas, excel, analysis
-
-
-
----
-
-💡 Future Improvements
-
-Use TF-IDF or semantic similarity (BERT/SBERT) for smarter matching
-
-Add download/export option for ranked results
-
-Include skill extraction and weightage based scoring
-
-Add user authentication for recruiters
-
-
-
----
-
-🧑‍💻 Author
-
-Naveen Kumar B
-
+**Naveen Kumar B**
 B.E. Computer Science (Data Science Specialization)
-A passionate developer building practical, data-driven web applications.
