@@ -1,148 +1,133 @@
+"""
+main.py
+
+Flask app: upload resumes + a job description, get back a ranked list with
+matched/missing skills, a weighted ATS score, a score breakdown, and a
+short explanation per resume.
+
+Pipeline (see skill_extraction.py and scoring.py for details):
+  1. Extract JD skills dynamically from the job description text.
+  2. For each resume: extract text (file_parsing.py), extract its skills,
+     score it against the JD skill set + several relevance signals.
+  3. Sort by ats_score, return clean JSON (and still render the HTML
+     table for the existing frontend, so nothing on the UI side breaks).
+"""
+
 import os
-from flask import Flask, render_template, request, send_file
-import docx2txt
-import PyPDF2
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-import pandas as pd
+from flask import Flask, render_template, request, jsonify
+
+from file_parsing import extract_text
+from skill_extraction import extract_skills
+from scoring import score_resume
 
 app = Flask(__name__)
+
 UPLOAD_FOLDER = "uploads"
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
-
 if not os.path.exists(UPLOAD_FOLDER):
     os.makedirs(UPLOAD_FOLDER)
 
-# ---------------- Full IT Skills Keywords ----------------
-KEYWORDS = set([k.lower() for k in [
-    "Python", "Java", "C++", "C", "C#", "JavaScript", "TypeScript", "HTML", "CSS",
-    "Bootstrap", "Tailwind CSS", "React", "React.js", "Next.js", "Angular", "Vue.js",
-    "Node.js", "Express.js", "Flask", "FastAPI", "Django", "Spring", "Spring Boot",
-    "Kotlin", "Swift", "Objective-C", "PHP", "Ruby", "Go", "Rust", "SQL", "MySQL",
-    "PostgreSQL", "SQLite", "MongoDB", "Firebase", "NoSQL", "Oracle", "Redis", "Elasticsearch",
-    "GraphQL", "REST API", "Microservices", "OOP", "Object Oriented Programming",
-    "Functional Programming", "DSA", "Data Structures", "Algorithms", "System Design",
-    "Design Patterns", "Software Development Life Cycle", "SDLC", "Agile", "Scrum",
-    "Kanban", "Version Control", "Git", "GitHub", "GitLab", "Bitbucket", "CI/CD",
-    "Jenkins", "Docker", "Kubernetes", "Terraform", "Ansible", "AWS", "Amazon Web Services",
-    "Azure", "Google Cloud Platform", "GCP", "Cloud Computing", "Cloud Deployment",
-    "Serverless", "Lambda", "API Development", "Authentication", "Authorization",
-    "OAuth", "JWT", "Unit Testing", "Integration Testing", "Automation Testing", "Pytest",
-    "Selenium", "Postman", "Insomnia", "JIRA", "Confluence", "Trello", "Slack", "VS Code",
-    "Eclipse", "IntelliJ", "PyCharm", "NetBeans", "Xcode", "Android Studio", "Firebase",
-    "Figma", "UI/UX", "User Interface", "User Experience", "Wireframing", "Prototyping",
-    "Responsive Design", "WebSockets", "Caching", "Load Balancing", "Performance Optimization",
-    "Debugging", "Troubleshooting", "Deployment", "Production Environment", "Containerization",
-    "Virtualization", "Linux", "Unix", "Windows Server", "Shell Scripting", "Bash",
-    "PowerShell", "Command Line", "API Integration", "Third-Party APIs", "Webhooks",
-    "Data Analysis", "Data Visualization", "NumPy", "Pandas", "Matplotlib", "Seaborn",
-    "Scikit-learn", "TensorFlow", "Keras", "PyTorch", "NLP", "Natural Language Processing",
-    "Deep Learning", "Machine Learning", "Artificial Intelligence", "Model Training",
-    "Model Evaluation", "Feature Engineering", "Big Data", "Apache Spark", "Hadoop",
-    "ETL", "Pipeline", "Data Cleaning", "Data Wrangling", "SQL Queries", "Stored Procedures",
-    "Indexing", "Joins", "Database Management", "Database Design", "Data Mining",
-    "Data Warehousing", "Power BI", "Tableau", "Excel", "Statistics", "Probability",
-    "Regression", "Classification", "Clustering", "Time Series", "Reinforcement Learning",
-    "Computer Vision", "Image Processing", "OpenCV", "TensorFlow Lite", "ONNX", "MLOps",
-    "DevOps", "Monitoring", "Logging", "Prometheus", "Grafana", "ELK Stack", "Security",
-    "Penetration Testing", "Vulnerability Assessment", "Encryption", "Cryptography",
-    "Network Security", "Ethical Hacking", "Firewall", "VPN", "DNS", "TCP/IP", "HTTP",
-    "HTTPS", "SSL", "TLS", "Frontend", "Backend", "Full Stack", "API Gateway", "Scalability",
-    "Load Testing", "Unit Tests", "Code Review", "Code Optimization", "Version Control System",
-    "Test Cases", "Bug Fixing", "Code Refactoring", "Software Architecture",
-    "Continuous Integration", "Continuous Deployment", "Team Collaboration", "Problem Solving",
-    "Analytical Thinking", "Leadership", "Communication Skills", "Project Management",
-    "Time Management", "Adaptability", "Critical Thinking", "Innovation", "Creativity",
-    "Research", "Collaboration", "Mentorship", "Documentation", "Requirement Analysis",
-    "Software Testing", "Automation", "Debugging Tools", "IDE", "Build Systems",
-    "Package Management", "npm", "yarn", "pip", "Maven", "Gradle", "Composer", "Makefile",
-    "Docker Compose", "CI Pipeline", "API Documentation", "Swagger", "OpenAPI", "RESTful Services",
-    "Graph Databases", "Neo4j", "Blockchain", "Smart Contracts", "Solidity", "Web3",
-    "Metaverse", "Augmented Reality", "Virtual Reality", "Computer Graphics", "Game Development",
-    "Unity", "Unreal Engine", "IoT", "Embedded Systems", "Robotics", "Edge Computing",
-    "Cloud Infrastructure", "Server Management", "Continuous Monitoring", "Incident Response",
-    "Error Handling", "Log Management", "System Monitoring", "Alerting", "Distributed Systems",
-    "Concurrency", "Multithreading", "Asynchronous Programming", "Event-Driven Architecture",
-    "Clean Code", "Code Maintainability", "Code Quality", "Test Driven Development",
-    "Behavior Driven Development", "API Testing", "UI Testing", "Integration",
-    "Deployment Automation", "Infrastructure as Code", "Versioning", "Scalable Systems",
-    "Fault Tolerance", "High Availability", "Latency Optimization", "Throughput",
-    "Data Pipelines", "Message Queues", "Kafka", "RabbitMQ", "Pub/Sub", "Load Balancer",
-    "Proxy", "Reverse Proxy", "DNS Management", "Content Delivery Network", "CDN",
-    "Data Encryption", "Access Control", "Monitoring Tools", "Performance Metrics",
-    "Software Metrics", "Git Workflow", "Branching", "Merging", "Pull Requests", "Code Merge",
-    "Peer Review", "Feature Deployment", "Agile Methodology", "Sprint Planning", "Scrum Master",
-    "Product Owner", "Software Maintenance", "Debug Logs", "Production Logs", "CI Automation",
-    "Continuous Delivery", "Software Deployment", "Container Orchestration", "DevSecOps"
-]])
+ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt"}
 
-# ---------------- Resume Text Extraction ----------------
-def extract_text(file_path):
-    if file_path.endswith(".pdf"):
-        text = ""
-        with open(file_path, "rb") as f:
-            reader = PyPDF2.PdfReader(f)
-            for page in reader.pages:
-                text += page.extract_text() or ""
-        return text
-    elif file_path.endswith(".docx"):
-        return docx2txt.process(file_path)
-    elif file_path.endswith(".txt"):
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-            return f.read()
-    return ""
 
-# ---------------- TF-IDF + Weighted Skill Match ----------------
-def calculate_match(resume_text, job_desc):
-    # Filter JD for keywords only
-    jd_filtered_words = [kw for kw in KEYWORDS if kw in job_desc.lower()]
-    if not jd_filtered_words:
-        return 0, 0, []
+def _rank_resumes(job_desc: str, files):
+    """Core ranking logic shared by the HTML route and the JSON API route."""
+    jd_skills = extract_skills(job_desc)
 
-    # TF-IDF vectorization
-    vectorizer = TfidfVectorizer(vocabulary=jd_filtered_words)
-    tfidf_matrix = vectorizer.fit_transform([resume_text.lower(), job_desc.lower()])
-    similarity = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:2])[0][0]
+    results = []
+    for file in files:
+        filename = file.filename
+        ext = os.path.splitext(filename)[1].lower()
 
-    # Extract matched keywords
-    matched_keywords = [kw for kw in jd_filtered_words if kw in resume_text.lower()]
-    score = len(matched_keywords)
-    percentage = (score / len(jd_filtered_words)) * 100
+        if ext not in ALLOWED_EXTENSIONS:
+            results.append({
+                "filename": filename,
+                "error": f"Unsupported file type '{ext}'.",
+            })
+            continue
 
-    # Combine TF-IDF similarity with score for ranking
-    final_score = similarity * 100 + percentage  # Simple weighted combination
+        filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+        try:
+            file.save(filepath)
+        except Exception as e:
+            results.append({"filename": filename, "error": f"Could not save file: {e}"})
+            continue
 
-    return final_score, round(percentage, 2), matched_keywords[:10]
+        resume_text, warning = extract_text(filepath)
 
-# ---------------- Flask Routes ----------------
+        if not resume_text or not resume_text.strip():
+            results.append({
+                "filename": filename,
+                "error": warning or "No readable text found in this file.",
+            })
+            continue
+
+        result = score_resume(job_desc, resume_text, jd_skills)
+        result["filename"] = filename
+        if warning:
+            result["warning"] = warning
+        results.append(result)
+
+    # Successfully-scored resumes first, ranked by ats_score descending;
+    # errored files pushed to the end so the ranking itself stays clean.
+    scored = [r for r in results if "ats_score" in r]
+    errored = [r for r in results if "ats_score" not in r]
+    scored.sort(key=lambda r: r["ats_score"], reverse=True)
+
+    return {
+        "extracted_jd_skills": sorted(jd_skills),
+        "ranked_resumes": scored,
+        "failed_files": errored,
+    }
+
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     ranked_resumes = []
+    extracted_jd_skills = []
+    failed_files = []
 
     if request.method == "POST":
         job_desc = request.form.get("job_desc", "").strip()
         files = request.files.getlist("resumes")
 
-        if job_desc and files:
-            for file in files:
-                filepath = os.path.join(app.config["UPLOAD_FOLDER"], file.filename)
-                file.save(filepath)
+        if not job_desc:
+            return render_template(
+                "index.html", ranked_resumes=[], error="Job description is required."
+            )
+        if not files or all(f.filename == "" for f in files):
+            return render_template(
+                "index.html", ranked_resumes=[], error="Please upload at least one resume."
+            )
 
-                resume_text = extract_text(filepath)
-                score, percentage, common_keywords = calculate_match(resume_text, job_desc)
+        output = _rank_resumes(job_desc, files)
+        ranked_resumes = output["ranked_resumes"]
+        extracted_jd_skills = output["extracted_jd_skills"]
+        failed_files = output["failed_files"]
 
-                ranked_resumes.append({
-                    "name": file.filename,
-                    "score": round(score, 2),
-                    "percentage": percentage,
-                    "keywords": common_keywords
-                })
+    return render_template(
+        "index.html",
+        ranked_resumes=ranked_resumes,
+        extracted_jd_skills=extracted_jd_skills,
+        failed_files=failed_files,
+    )
 
-            # Sort resumes by descending final score
-            ranked_resumes = sorted(ranked_resumes, key=lambda x: x["score"], reverse=True)
 
-    return render_template("index.html", ranked_resumes=ranked_resumes)
+@app.route("/api/rank", methods=["POST"])
+def api_rank():
+    """Clean JSON endpoint -- same pipeline, no HTML."""
+    job_desc = request.form.get("job_desc", "").strip()
+    files = request.files.getlist("resumes")
 
-# ---------------- Run App ----------------
+    if not job_desc:
+        return jsonify({"error": "job_desc is required"}), 400
+    if not files or all(f.filename == "" for f in files):
+        return jsonify({"error": "At least one resume file is required"}), 400
+
+    output = _rank_resumes(job_desc, files)
+    return jsonify(output), 200
+
+
 if __name__ == "__main__":
-    app.run(debug=True)
+    # debug=False for anything other than local development -- flip via env var
+    app.run(debug=os.environ.get("FLASK_DEBUG", "false").lower() == "true")
