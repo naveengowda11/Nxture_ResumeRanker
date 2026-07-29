@@ -1,187 +1,385 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title> Nexture ResumeMatcher </title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResumeRanker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f3f4f6; scroll-behavior: smooth; }
-  a { text-decoration: none; }
-  /* Navbar */
-  .navbar { background-color: #1f2937; border-bottom: 2px solid rgba(255,255,255,0.1); }
-  .navbar-brand { font-weight: 700; font-size: 1.6rem; }
-  .nav-link { color: #e5e7eb !important; font-weight: 500; }
-  .nav-link.active { color: #4f46e5 !important; }
-  .nav-link:hover { color: #8b5cf6 !important; }
+  :root{
+    --paper:#EEF1F0;
+    --card:#FFFFFF;
+    --ink:#14181B;
+    --ink-soft:#565F62;
+    --teal:#0F5257;
+    --teal-deep:#0B3D40;
+    --amber:#E8A33D;
+    --amber-soft:#FBE3BB;
+    --rust:#A8452F;
+    --rust-soft:#F3DAD3;
+    --line:#DCE2E0;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-font-smoothing:antialiased;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    line-height:1.5;
+    padding:48px 20px 80px;
+  }
+  .wrap{max-width:760px;margin:0 auto;}
 
-  /* Section styling */
-  section { padding: 60px 0; }
-  .section-title { font-size: 2rem; font-weight: 700; margin-bottom: 20px; color: #1f2937; text-align: center; }
+  /* ---------- Header ---------- */
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--teal);
+    margin:0 0 10px;
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:clamp(28px,5vw,38px);
+    font-weight:700;
+    margin:0 0 8px;
+    letter-spacing:-.01em;
+  }
+  .lede{
+    color:var(--ink-soft);
+    font-size:15px;
+    margin:0 0 32px;
+    max-width:52ch;
+  }
 
-  /* Upload Card */
-  .upload-card { border-radius: 20px; background: #fff; padding: 30px; box-shadow: 0 6px 15px rgba(0,0,0,0.08); margin-bottom: 40px; transition: transform 0.3s, box-shadow 0.3s; }
-  .upload-card:hover { transform: translateY(-5px); box-shadow: 0 12px 25px rgba(0,0,0,0.12); }
-  textarea.form-control, input[type="file"] { border-radius: 12px; }
-  .btn-primary { border-radius: 50px; font-weight: 600; font-size: 1.1rem; background-color: #4f46e5; border: none; transition: all 0.3s; }
-  .btn-primary:hover { background-color: #6366f1; }
+  /* ---------- Form panel ---------- */
+  .panel{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:28px;
+    box-shadow:0 1px 2px rgba(20,24,27,.04);
+  }
+  label{
+    display:block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:8px;
+  }
+  textarea{
+    width:100%;
+    min-height:130px;
+    resize:vertical;
+    padding:14px 16px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-size:14.5px;
+    line-height:1.5;
+  }
+  textarea:focus, input:focus, button:focus-visible{
+    outline:2px solid var(--teal);
+    outline-offset:2px;
+  }
+  .field{margin-bottom:20px;}
 
-  /* Drag & Drop */
-  .drag-drop { border: 2px dashed #4f46e5; padding: 30px; border-radius: 15px; text-align: center; color: #4f46e5; cursor: pointer; margin-bottom: 20px; transition: background 0.3s, color 0.3s; }
-  .drag-drop.dragover { background: #4f46e5; color: #fff; }
+  .file-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    border:1px dashed var(--line);
+    border-radius:8px;
+    padding:14px 16px;
+    background:var(--paper);
+  }
+  .file-row input[type="file"]{
+    font-family:'Inter',sans-serif;
+    font-size:13.5px;
+    color:var(--ink-soft);
+    max-width:100%;
+  }
+  .file-hint{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+    color:var(--ink-soft);
+  }
 
-  /* Results Grid */
-  .results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
-  .result-card { background: #fff; border-radius: 20px; padding: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); transition: transform 0.3s, box-shadow 0.3s; }
-  .result-card:hover { transform: translateY(-5px); box-shadow: 0 12px 25px rgba(0,0,0,0.12); }
-  .badge { margin: 3px; font-size: 0.85rem; cursor: pointer; }
-  .badge:hover { background-color: #4f46e5; color: #fff; }
+  button{
+    appearance:none;
+    border:none;
+    background:var(--teal);
+    color:#fff;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:600;
+    font-size:15px;
+    padding:13px 24px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:background .15s ease, transform .1s ease;
+  }
+  button:hover{background:var(--teal-deep);}
+  button:active{transform:translateY(1px);}
 
-  /* Progress Bar */
-  .progress { height: 20px; border-radius: 10px; margin-bottom: 10px; }
-  .progress-bar { border-radius: 10px; font-weight: 600; }
+  .error-msg{
+    background:var(--rust-soft);
+    color:var(--rust);
+    border:1px solid var(--rust);
+    border-radius:8px;
+    padding:12px 16px;
+    font-size:14px;
+    margin-bottom:20px;
+  }
 
-  /* Sort Options */
-  .sort-select { max-width: 220px; margin-bottom: 20px; }
+  /* ---------- JD skills ---------- */
+  .jd-skills{margin:36px 0 8px;}
+  .section-label{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin:0 0 12px;
+  }
+  .chip-row{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;
+    padding:5px 10px;
+    border-radius:5px;
+    white-space:nowrap;
+  }
+  .chip-neutral{
+    background:var(--card);
+    border:1px solid var(--line);
+    color:var(--ink-soft);
+  }
+  .chip-matched{
+    /* highlighter-drag effect */
+    background:linear-gradient(180deg, transparent 55%, var(--amber-soft) 55%);
+    border:1px solid var(--amber);
+    color:var(--teal-deep);
+    font-weight:500;
+  }
+  .chip-missing{
+    background:var(--card);
+    border:1px solid var(--rust);
+    color:var(--rust);
+  }
 
-  /* Footer */
-  footer { background: #1f2937; color: #fff; padding: 25px; margin-top: 50px; text-align: center; border-radius: 15px 15px 0 0; }
-  footer a { color: #e5e7eb; margin: 0 10px; }
-  footer a:hover { text-decoration: underline; }
+  /* ---------- Results ---------- */
+  .results{margin-top:20px;display:flex;flex-direction:column;gap:16px;}
+  .result-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:24px 26px;
+    display:grid;
+    grid-template-columns:auto 1fr;
+    gap:20px;
+  }
+  .rank-badge{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    width:78px;height:78px;
+    border-radius:50%;
+    background:var(--teal);
+    color:#fff;
+    font-family:'Space Grotesk',sans-serif;
+    flex-shrink:0;
+  }
+  .rank-badge .score{font-size:24px;font-weight:700;line-height:1;}
+  .rank-badge .score-of{font-size:9px;letter-spacing:.06em;opacity:.75;margin-top:2px;}
+
+  .result-body{min-width:0;}
+  .filename{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:14.5px;
+    font-weight:500;
+    color:var(--ink);
+    margin:0 0 4px;
+    word-break:break-word;
+  }
+  .reason{
+    color:var(--ink-soft);
+    font-size:13.5px;
+    margin:0 0 14px;
+  }
+
+  .breakdown{margin-bottom:16px;}
+  .bar-row{
+    display:grid;
+    grid-template-columns:120px 1fr 34px;
+    align-items:center;
+    gap:10px;
+    margin-bottom:6px;
+  }
+  .bar-label{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+    letter-spacing:.03em;
+  }
+  .bar-track{
+    height:6px;
+    background:var(--paper);
+    border-radius:3px;
+    overflow:hidden;
+  }
+  .bar-fill{height:100%;background:var(--teal);border-radius:3px;}
+  .bar-value{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    text-align:right;
+  }
+
+  .skills-block{margin-top:14px;}
+  .skills-block + .skills-block{margin-top:12px;}
+
+  /* ---------- Failed files ---------- */
+  .failed{
+    margin-top:28px;
+    background:var(--rust-soft);
+    border:1px solid var(--rust);
+    border-radius:var(--radius);
+    padding:18px 22px;
+  }
+  .failed .section-label{color:var(--rust);margin-bottom:10px;}
+  .failed ul{margin:0;padding-left:18px;}
+  .failed li{font-size:13.5px;color:var(--ink);margin-bottom:4px;}
+  .failed li .fname{font-family:'IBM Plex Mono',monospace;font-weight:500;}
+
+  @media (max-width:520px){
+    .result-card{grid-template-columns:1fr;}
+    .rank-badge{width:60px;height:60px;}
+    .rank-badge .score{font-size:19px;}
+    .bar-row{grid-template-columns:90px 1fr 30px;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;}
+  }
 </style>
 </head>
 <body>
+<div class="wrap">
 
-<!-- Navbar -->
-<nav class="navbar navbar-expand-lg navbar-dark sticky-top">
-  <div class="container-fluid">
-    <a class="navbar-brand" href="#home"> Nexture ResumeMatcher </a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
-        <li class="nav-item"><a class="nav-link active" href="#home">Home</a></li>
-        <li class="nav-item"><a class="nav-link" href="#upload">Upload</a></li>
-        <li class="nav-item"><a class="nav-link" href="#about">About</a></li>
-        <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
-      </ul>
+  <p class="eyebrow">ResumeRanker · JD-driven skill matching</p>
+  <h1>Rank resumes against a job description</h1>
+  <p class="lede">Paste a job description and upload resumes. Skills are extracted dynamically from the text itself — no fixed keyword list.</p>
+
+  {% if error %}
+    <div class="error-msg">{{ error }}</div>
+  {% endif %}
+
+  <form class="panel" method="post" enctype="multipart/form-data">
+    <div class="field">
+      <label for="job_desc">Job description</label>
+      <textarea id="job_desc" name="job_desc" placeholder="Paste the full job description here…"></textarea>
     </div>
-  </div>
-</nav>
-
-<!-- Home Section -->
-<section id="home">
-  <div class="container">
-    <h1 class="section-title">🚀 Welcome to Nexture ResumeMatcher </h1>
-    <p class="text-center text-muted">Upload resumes, compare with job descriptions, and get ranked results instantly!</p>
-  </div>
-</section>
-
-<!-- Upload Section -->
-<section id="upload">
-  <div class="container">
-    <div class="upload-card">
-      <h2 class="text-center text-primary"><i class="fas fa-file-upload"></i> Upload Resumes</h2>
-      <p class="text-center text-muted">Drag & drop resumes or select files manually</p>
-      <form method="POST" enctype="multipart/form-data" id="resumeForm">
-        <div class="mb-3">
-          <label class="form-label fw-bold">Job Description</label>
-          <textarea name="job_desc" class="form-control" rows="5" placeholder="Paste job description here..." required></textarea>
-        </div>
-        <div class="drag-drop" id="dragDropArea">Drag & Drop Resumes Here or Click to Upload</div>
-        <input type="file" name="resumes" class="form-control d-none" id="resumeInput" multiple required>
-        <button type="submit" class="btn btn-primary w-100 mt-3"><i class="fas fa-magnifying-glass"></i> Match Resumes</button>
-      </form>
+    <div class="field">
+      <label for="resumes">Resumes</label>
+      <div class="file-row">
+        <input id="resumes" type="file" name="resumes" multiple accept=".pdf,.docx,.txt">
+      </div>
+      <p class="file-hint" style="margin:8px 2px 0;">Accepts PDF, DOCX, or TXT · multiple files supported</p>
     </div>
-  </div>
-</section>
+    <button type="submit">Rank resumes</button>
+  </form>
 
-<!-- About Section -->
-<section id="about">
-  <div class="container">
-    <h2 class="section-title">About ResumeMatcher</h2>
-    <p class="text-center text-muted">ResumeMatcher is an advanced SaaS tool that ranks resumes based on job description matching, top keywords, and scoring percentage. Built for recruiters to save time and find the best candidates instantly.</p>
-  </div>
-</section>
-
-<!-- Contact Section -->
-<section id="contact">
-  <div class="container">
-    <h2 class="section-title">Contact Us</h2>
-    <p class="text-center text-muted">For support or inquiries, email us at <a href="mailto:support@resumematcher.com">support@resumematcher.com</a></p>
-  </div>
-</section>
-
-<!-- Results Section -->
-{% if ranked_resumes %}
-<section id="results">
-  <div class="container">
-    <div class="d-flex justify-content-end">
-      <select class="form-select sort-select" id="sortSelect">
-        <option value="score" selected>Sort by Score</option>
-        <option value="percentage">Sort by Match %</option>
-        <option value="name">Sort by Name</option>
-      </select>
-    </div>
-    <div class="results-grid" id="resultsGrid">
-      {% for resume in ranked_resumes %}
-      <div class="result-card" data-score="{{ resume.score }}" data-percentage="{{ resume.percentage }}" data-name="{{ resume.name }}">
-        <h5>{{ loop.index }}. <span class="text-primary">{{ resume.name }}</span></h5>
-        <div class="progress">
-          <div class="progress-bar bg-success" role="progressbar" style="width: {{ resume.percentage }}%">{{ resume.percentage }}%</div>
-        </div>
-        <p>✅ <strong>Score:</strong> {{ resume.score }}</p>
-        <p>🔑 <strong>Top Keywords:</strong></p>
-        {% for kw in resume.keywords %}
-          <span class="badge bg-info text-dark" data-bs-toggle="tooltip" title="Matched Skill">{{ kw }}</span>
+  {% if extracted_jd_skills %}
+    <div class="jd-skills">
+      <p class="section-label">Extracted JD skills ({{ extracted_jd_skills|length }})</p>
+      <div class="chip-row">
+        {% for skill in extracted_jd_skills %}
+          <span class="chip chip-neutral">{{ skill }}</span>
         {% endfor %}
       </div>
+    </div>
+  {% endif %}
+
+  {% if ranked_resumes %}
+    <div class="results">
+      {% for r in ranked_resumes %}
+        <div class="result-card">
+          <div class="rank-badge">
+            <span class="score">{{ r.ats_score | round(0, 'floor') | int }}</span>
+            <span class="score-of">/ 100</span>
+          </div>
+          <div class="result-body">
+            <p class="filename">#{{ loop.index }} · {{ r.filename }}</p>
+            <p class="reason">{{ r.short_reason_for_score }}</p>
+
+            <div class="breakdown">
+              {% set labels = {
+                'skills_match_score': 'Skills',
+                'semantic_similarity_score': 'Semantic',
+                'experience_relevance_score': 'Experience',
+                'project_relevance_score': 'Projects',
+                'education_relevance_score': 'Education'
+              } %}
+              {% for key, label in labels.items() %}
+                {% set val = r.score_breakdown[key] %}
+                <div class="bar-row">
+                  <span class="bar-label">{{ label }}</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:{{ val }}%;"></div></div>
+                  <span class="bar-value">{{ val | round(0, 'floor') | int }}</span>
+                </div>
+              {% endfor %}
+            </div>
+
+            {% if r.matched_skills %}
+              <div class="skills-block">
+                <p class="section-label">Matched ({{ r.matched_skills|length }})</p>
+                <div class="chip-row">
+                  {% for s in r.matched_skills %}
+                    <span class="chip chip-matched">{{ s }}</span>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+
+            {% if r.missing_skills %}
+              <div class="skills-block">
+                <p class="section-label">Missing ({{ r.missing_skills|length }})</p>
+                <div class="chip-row">
+                  {% for s in r.missing_skills %}
+                    <span class="chip chip-missing">{{ s }}</span>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+          </div>
+        </div>
       {% endfor %}
     </div>
-  </div>
-</section>
-{% endif %}
+  {% endif %}
 
-<!-- Footer -->
-<footer>
-  <p>© 2025 ResumeMatcher SaaS | Built with <i class="fas fa-heart"></i> & Flask</p>
-  <p><a href="#">Privacy Policy</a> | <a href="#">Terms</a> | <a href="#">Contact</a></p>
-</footer>
+  {% if failed_files %}
+    <div class="failed">
+      <p class="section-label">Couldn't process ({{ failed_files|length }})</p>
+      <ul>
+        {% for f in failed_files %}
+          <li><span class="fname">{{ f.filename }}</span> — {{ f.error }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-  // Tooltips
-  const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
-  tooltipTriggerList.forEach(t => new bootstrap.Tooltip(t));
+</div>
 
-  // Drag & Drop
-  const dragDropArea = document.getElementById('dragDropArea');
-  const resumeInput = document.getElementById('resumeInput');
-  dragDropArea.addEventListener('click', () => resumeInput.click());
-  dragDropArea.addEventListener('dragover', e => { e.preventDefault(); dragDropArea.classList.add('dragover'); });
-  dragDropArea.addEventListener('dragleave', e => { e.preventDefault(); dragDropArea.classList.remove('dragover'); });
-  dragDropArea.addEventListener('drop', e => {
-      e.preventDefault();
-      dragDropArea.classList.remove('dragover');
-      resumeInput.files = e.dataTransfer.files;
-  });
-
-  // Sort functionality
-  const sortSelect = document.getElementById('sortSelect');
-  const resultsGrid = document.getElementById('resultsGrid');
-  if(sortSelect){
-      sortSelect.addEventListener('change', () => {
-          let cards = Array.from(resultsGrid.children);
-          let criteria = sortSelect.value;
-          cards.sort((a,b) => {
-              if(criteria === 'name') return a.dataset.name.localeCompare(b.dataset.name);
-              return parseFloat(b.dataset[criteria]) - parseFloat(a.dataset[criteria]);
-          });
-          cards.forEach(c => resultsGrid.appendChild(c));
-      });
-  }
-</script>
 </body>
 </html>
